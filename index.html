@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MES 수주 추적 대시보드</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+:root {
+  --bg: #0e1117;
+  --card: #1a1d24;
+  --card2: #262a33;
+  --text: #e6e6e6;
+  --dim: #8b8fa3;
+  --accent: #5b8def;
+  --green: #2ecc71;
+  --yellow: #f1c40f;
+  --red: #e74c3c;
+  --orange: #e67e22;
+  --purple: #9b59b6;
+  --cyan: #1abc9c;
+  --border: #2d3139;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Segoe UI','Noto Sans KR',sans-serif; background:var(--bg); color:var(--text); font-size:13px; }
+
+/* DEMO BANNER */
+.demo-banner { background:linear-gradient(90deg,#1a2744,#2d1a44); color:var(--yellow); text-align:center; padding:8px 16px; font-size:12px; border-bottom:1px solid var(--border); }
+.demo-banner strong { color:#f39c12; }
+
+/* NAV */
+.nav { position:sticky; top:0; z-index:100; background:#14171e; height:56px; display:flex; align-items:center; padding:0 24px; border-bottom:1px solid var(--border); }
+.nav-logo { font-size:20px; font-weight:700; color:var(--accent); margin-right:32px; }
+.nav-tabs { display:flex; gap:4px; }
+.nav-tab { background:none; border:none; color:var(--dim); font-size:13px; padding:10px 18px; cursor:pointer; border-radius:8px 8px 0 0; transition:all .2s; }
+.nav-tab:hover { background:rgba(91,141,239,.1); color:var(--text); }
+.nav-tab.active { background:var(--card); color:var(--accent); border-bottom:2px solid var(--accent); }
+
+/* LAYOUT */
+.page { display:none; max-width:1400px; margin:0 auto; padding:24px; }
+.page.active { display:block; }
+
+/* SEARCH */
+.search-bar { display:flex; gap:10px; margin-bottom:24px; }
+.search-bar input { flex:1; background:var(--card2); border:1px solid var(--border); color:var(--text); padding:12px 18px; border-radius:8px; font-size:14px; outline:none; }
+.search-bar input:focus { border-color:var(--accent); }
+.search-bar button { background:var(--accent); color:#fff; border:none; padding:12px 28px; border-radius:8px; font-size:14px; font-weight:600; cursor:pointer; }
+.search-bar button:hover { background:#4a7cd8; }
+
+/* KPI */
+.kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; margin-bottom:24px; }
+.kpi-card { background:var(--card); border-radius:12px; padding:20px; text-align:center; border:1px solid var(--border); }
+.kpi-label { font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--dim); }
+.kpi-value { font-size:32px; font-weight:700; margin:8px 0 4px; }
+.kpi-sub { font-size:11px; color:var(--dim); }
+.kpi-green { color:var(--green); }
+.kpi-yellow { color:var(--yellow); }
+.kpi-red { color:var(--red); }
+.kpi-accent { color:var(--accent); }
+.kpi-purple { color:var(--purple); }
+.kpi-cyan { color:var(--cyan); }
+
+/* PIPELINE CARD */
+.pipeline-list { display:flex; flex-direction:column; gap:16px; }
+.pipeline-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; cursor:pointer; transition:all .2s; }
+.pipeline-card:hover { border-color:var(--accent); transform:translateY(-1px); }
+.pipe-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+.pipe-title { font-size:16px; font-weight:600; }
+.pipe-title span { color:var(--dim); font-size:13px; font-weight:400; margin-left:8px; }
+
+/* BADGE */
+.badge { display:inline-block; padding:4px 10px; border-radius:20px; font-size:11px; font-weight:700; }
+.badge-progress { background:rgba(91,141,239,.15); color:var(--accent); }
+.badge-wait { background:rgba(241,196,15,.15); color:var(--yellow); }
+.badge-done { background:rgba(46,204,113,.15); color:var(--green); }
+.badge-risk { background:rgba(231,76,60,.15); color:var(--red); }
+.badge-close { background:rgba(155,89,182,.15); color:var(--purple); }
+.badge-c { background:rgba(46,204,113,.15); color:var(--green); }
+.badge-u { background:rgba(230,126,34,.15); color:var(--orange); }
+.badge-d { background:rgba(231,76,60,.15); color:var(--red); }
+
+/* META */
+.pipe-meta { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:14px; color:var(--dim); font-size:12px; }
+.pipe-meta span { white-space:nowrap; }
+
+/* STAGES */
+.stages { display:flex; align-items:center; gap:0; margin-bottom:14px; flex-wrap:wrap; }
+.stage { flex:1; min-width:120px; background:var(--card2); border-radius:8px; padding:10px 12px; text-align:center; position:relative; }
+.stage-icon { font-size:20px; margin-bottom:4px; }
+.stage-name { font-size:12px; font-weight:600; margin-bottom:2px; }
+.stage-info { font-size:11px; color:var(--dim); }
+.stage-date { font-size:10px; color:var(--dim); margin-top:2px; }
+.stage-arrow { color:var(--dim); font-size:18px; padding:0 4px; flex-shrink:0; }
+.stage-done { background:rgba(46,204,113,.1); border:1px solid rgba(46,204,113,.3); }
+.stage-done .stage-name { color:var(--green); }
+.stage-active { background:rgba(91,141,239,.1); border:1px solid rgba(91,141,239,.3); box-shadow:0 0 12px rgba(91,141,239,.15); }
+.stage-active .stage-name { color:var(--accent); }
+.stage-pending { opacity:.5; }
+.stage-risk { background:rgba(231,76,60,.1); border:1px solid rgba(231,76,60,.3); }
+.stage-risk .stage-name { color:var(--red); }
+
+/* PROGRESS BAR */
+.progress-wrap { margin-bottom:6px; }
+.progress-label { display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px; }
+.progress-label span:first-child { color:var(--dim); }
+.progress-label span:last-child { font-weight:700; }
+.progress-bar { height:6px; background:var(--card2); border-radius:3px; overflow:hidden; }
+.progress-fill { height:100%; border-radius:3px; transition:width .5s; }
+.pf-green { background:var(--green); }
+.pf-accent { background:var(--accent); }
+.pf-yellow { background:var(--yellow); }
+.pf-red { background:var(--red); }
+
+/* DETAIL */
+.pipe-detail { display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--border); }
+.pipe-detail.open { display:block; }
+.detail-section { margin-bottom:16px; }
+.detail-section h4 { font-size:14px; color:var(--accent); margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+
+/* TABLE */
+.dtable { width:100%; border-collapse:collapse; font-size:12px; }
+.dtable th { text-transform:uppercase; font-size:11px; letter-spacing:.5px; color:var(--dim); text-align:left; padding:8px; border-bottom:1px solid var(--border); }
+.dtable td { padding:8px; border-bottom:1px solid rgba(45,49,57,.5); }
+.dtable tr:hover { background:rgba(91,141,239,.05); }
+.change-row { background:rgba(230,126,34,.08) !important; }
+
+/* BOM TREE */
+.bom-tree { display:flex; flex-wrap:wrap; gap:8px; }
+.bom-item { background:var(--card2); border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:12px; min-width:180px; }
+.bom-item .bom-mat { font-weight:600; color:var(--orange); }
+.bom-item .bom-name { color:var(--dim); margin-top:2px; }
+.bom-item .bom-qty { color:var(--text); margin-top:4px; }
+
+/* MERMAID */
+.mermaid-wrap { background:var(--card2); border-radius:8px; padding:20px; overflow-x:auto; text-align:center; margin-bottom:16px; }
+
+/* EMPTY / LOADING */
+.loading { text-align:center; padding:60px; color:var(--dim); font-size:15px; }
+.empty { text-align:center; padding:40px; color:var(--dim); }
+
+/* SECTION */
+.section-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; margin-bottom:16px; }
+.section-card h3 { font-size:16px; margin-bottom:14px; padding-bottom:8px; border-bottom:1px solid var(--border); }
+
+/* TABS inside sections */
+.sub-tabs { display:flex; gap:4px; margin-bottom:14px; flex-wrap:wrap; }
+.sub-tab { background:var(--card2); border:1px solid var(--border); color:var(--dim); padding:6px 14px; border-radius:6px; font-size:12px; cursor:pointer; }
+.sub-tab.active { background:rgba(91,141,239,.15); color:var(--accent); border-color:var(--accent); }
+
+.tab-panel { display:none; }
+.tab-panel.active { display:block; }
+
+/* CLICKABLE STAGE */
+.stage-clickable { cursor:pointer; transition:all .2s; }
+.stage-clickable:hover { transform:translateY(-2px); box-shadow:0 4px 12px rgba(0,0,0,.3); border-color:var(--accent) !important; }
+.stage-detail-panel { display:none; margin-top:12px; background:var(--card2); border:1px solid var(--border); border-radius:10px; padding:16px; animation:fadeIn .2s; }
+.stage-detail-panel.open { display:block; }
+.stage-detail-panel h4 { font-size:14px; margin-bottom:10px; padding-bottom:6px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px; }
+.stage-detail-panel .close-btn { margin-left:auto; background:none; border:none; color:var(--dim); cursor:pointer; font-size:16px; }
+.stage-detail-panel .close-btn:hover { color:var(--red); }
+@keyframes fadeIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:translateY(0)} }
+
+/* SAMPLE DATA HINT */
+.sample-hint { background:var(--card2); border:1px dashed var(--border); border-radius:8px; padding:12px 16px; margin-bottom:16px; font-size:12px; color:var(--dim); }
+.sample-hint strong { color:var(--yellow); }
+.sample-hint code { background:rgba(91,141,239,.1); color:var(--accent); padding:2px 6px; border-radius:4px; font-size:11px; }
+
+@media(max-width:768px) {
+  .kpi-grid { grid-template-columns:repeat(2,1fr); }
+  .stages { flex-direction:column; }
+  .stage-arrow { transform:rotate(90deg); }
+  .pipe-meta { flex-direction:column; gap:4px; }
+}
+</style>
+</head>
+<body>
+
+<div class="demo-banner">
+  <strong>DEMO</strong> &mdash; 샘플 데이터 기반 정적 대시보드입니다. 실제 MES 서버에 연결되지 않습니다. 추적 가능 SO: 30002182, 30001884, 30001586
+</div>
+
+<div class="nav">
+  <div class="nav-logo">MES Dashboard</div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('search')">🔍 수주검색</button>
+    <button class="nav-tab" onclick="showPage('detail')" id="detailTab" style="display:none">📋 상세추적</button>
+  </div>
+</div>
+
+<!-- PAGE: SEARCH -->
+<div class="page active" id="page-search">
+  <div class="sample-hint">
+    <strong>샘플 검색어:</strong>
+    품목코드 <code>810013335</code> <code>810016644</code> <code>810021112</code> |
+    품목명 <code>어뮤즈</code> <code>퓌</code> <code>홀리카</code> |
+    SO번호 <code>30002182</code> <code>30001884</code> <code>30001586</code>
+  </div>
+  <div class="search-bar">
+    <input type="text" id="searchInput" placeholder="품목코드, 품목명, SO번호 또는 작업지시번호 입력 (예: 30001224, 타르테)" onkeypress="if(event.key==='Enter') doSearch()">
+    <button onclick="doSearch()">검색</button>
+  </div>
+  <div id="searchResults"></div>
+</div>
+
+<!-- PAGE: DETAIL -->
+<div class="page" id="page-detail">
+  <div id="traceContainer"></div>
+</div>
+
+<script>
+mermaid.initialize({ startOnLoad:false, theme:'dark', themeVariables:{
+  darkMode:true, background:'#262a33', primaryColor:'#5b8def', primaryTextColor:'#e6e6e6',
+  primaryBorderColor:'#5b8def', lineColor:'#5b8def', secondaryColor:'#262a33', tertiaryColor:'#1a1d24'
+}});
+
+// ========== STATIC DATA LAYER ==========
+let _searchData = null;
+const AVAILABLE_TRACES = ['30002182','30001884','30001586'];
+
+async function loadSearchData() {
+  if (_searchData) return _searchData;
+  try {
+    const resp = await fetch('data/search-all.json');
+    _searchData = await resp.json();
+  } catch(e) {
+    console.error('Failed to load search data:', e);
+    _searchData = [];
+  }
+  return _searchData;
+}
+
+function filterSearchData(keyword, data) {
+  if (!keyword) return [];
+  const words = keyword.toLowerCase().split(/\s+/).filter(w => w);
+  return data.filter(r => {
+    const matCode = (r.MAT_CODE || '').toLowerCase();
+    const matDesc = (r.MAT_DESC || '').toLowerCase();
+    const soNo = (r.SO_NO || '').toLowerCase();
+    const orderNo = (r.ORDER_NO || '').toLowerCase();
+
+    // If single word: substring match on any field
+    if (words.length === 1) {
+      const w = words[0];
+      return matCode.includes(w) || matDesc.includes(w) || soNo.includes(w) || orderNo.includes(w);
+    }
+    // Multi-word: each word must match MAT_DESC (AND logic)
+    return words.every(w => matDesc.includes(w));
+  });
+}
+
+// ========== PAGE NAV ==========
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ========== SEARCH ==========
+async function doSearch() {
+  const kw = document.getElementById('searchInput').value.trim();
+  if (!kw) return;
+  const box = document.getElementById('searchResults');
+  box.innerHTML = '<div class="loading">🔍 검색 중...</div>';
+
+  try {
+    const allData = await loadSearchData();
+    const data = filterSearchData(kw, allData);
+    if (!data.length) { box.innerHTML = '<div class="empty">검색 결과가 없습니다.</div>'; return; }
+
+    // Group by SO_NO
+    const groups = {};
+    data.forEach(r => {
+      const key = r.SO_NO || r.ORDER_NO;
+      if (!groups[key]) groups[key] = { soNo: r.SO_NO, items: [], matDesc: r.MAT_DESC, customer: r.CUSTOMER_CODE };
+      groups[key].items.push(r);
+    });
+
+    let html = '<div class="pipeline-list">';
+    Object.values(groups).forEach(g => {
+      const total = g.items.length;
+      const changes = g.items.filter(i => i.IF_TYPE === 'U').length;
+      const status = g.items[0].ORD_STATUS;
+      const badgeCls = status === 'COMPLETE' || status === 'CLOSE' ? 'badge-done' :
+                       status === 'PROCESS' ? 'badge-progress' : status === 'DELETE' ? 'badge-risk' : 'badge-wait';
+
+      const hasTrace = AVAILABLE_TRACES.includes(g.soNo);
+      const traceHint = hasTrace ? '' : ' style="opacity:0.6" title="이 SO의 상세 추적 샘플 데이터가 없습니다"';
+
+      html += `<div class="pipeline-card"${traceHint} onclick="doTrace('${g.soNo}')">
+        <div class="pipe-header">
+          <div class="pipe-title">SO ${g.soNo} <span>${g.matDesc || ''}</span></div>
+          <span class="badge ${badgeCls}">${status || 'WAIT'}</span>
+        </div>
+        <div class="pipe-meta">
+          <span>📦 품목: ${g.items[0].MAT_CODE}</span>
+          <span>🏭 고객: ${g.customer || '-'}</span>
+          <span>📋 인터페이스: ${total}건</span>
+          ${changes > 0 ? '<span style="color:var(--orange)">⚠️ 변경: ' + changes + '건</span>' : ''}
+          ${hasTrace ? '<span style="color:var(--green)">✅ 상세추적 가능</span>' : ''}
+        </div>
+      </div>`;
+    });
+    html += '</div>';
+    box.innerHTML = html;
+  } catch(err) {
+    box.innerHTML = '<div class="section-card" style="color:var(--red)">오류: ' + err.message + '</div>';
+  }
+}
+
+// ========== TRACE ==========
+async function doTrace(soNo) {
+  if (!soNo) return;
+  document.getElementById('detailTab').style.display = '';
+  showPageDirect('detail');
+  const box = document.getElementById('traceContainer');
+  box.innerHTML = '<div class="loading">📊 전체 이력 추적 중...</div>';
+
+  try {
+    const resp = await fetch('data/trace-' + soNo + '.json');
+    if (!resp.ok) {
+      box.innerHTML = '<div class="section-card" style="text-align:center;padding:60px;">' +
+        '<div style="font-size:48px;margin-bottom:16px">📭</div>' +
+        '<div style="font-size:18px;font-weight:600;margin-bottom:8px;color:var(--yellow)">이 SO의 샘플 데이터가 없습니다</div>' +
+        '<div style="color:var(--dim);margin-bottom:16px">SO ' + soNo + '의 상세 추적 데이터는 이 데모에 포함되어 있지 않습니다.</div>' +
+        '<div style="color:var(--dim);font-size:12px">추적 가능한 SO: ' + AVAILABLE_TRACES.join(', ') + '</div>' +
+        '</div>';
+      return;
+    }
+    const d = await resp.json();
+    if (d.error) throw new Error(d.error);
+
+    let html = '';
+    html += buildKPI(soNo, d);
+    html += buildPipelines(soNo, d);
+    html += buildProductionOverview(d);
+    html += buildBomSection(d);
+    html += buildDetailTables(d);
+    box.innerHTML = html;
+    await renderMermaid();
+  } catch(err) {
+    box.innerHTML = '<div class="section-card" style="color:var(--red)">오류: ' + err.message + '</div>';
+  }
+}
+
+function showPageDirect(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.getElementById('detailTab').classList.add('active');
+}
+
+// ========== KPI CARDS ==========
+function buildKPI(soNo, d) {
+  const ifChanges = d.orderIF.filter(r => r.IF_TYPE === 'U').length + d.shipIF.filter(r => r.IF_TYPE === 'U').length;
+  const totalOrdQty = d.orders.reduce((s, r) => s + (r.ORD_QTY || 0), 0);
+  const totalGoodQty = d.orders.reduce((s, r) => s + (r.RCV_GOOD_QTY || 0), 0);
+  const totalShipQty = d.shipment.reduce((s, r) => s + (r.SHIP_QTY || 0), 0);
+  const prodRate = totalOrdQty > 0 ? Math.round(totalGoodQty / totalOrdQty * 100) : 0;
+  const completeLots = d.lots.filter(l => l.LOT_STATUS === 'SHIP' || l.LOT_STATUS === 'COMPLETE').length;
+
+  return `<div style="margin-bottom:8px;font-size:20px;font-weight:700;">📊 SO ${soNo} 추적 대시보드</div>
+  <div class="kpi-grid">
+    <div class="kpi-card"><div class="kpi-label">작업지시</div><div class="kpi-value kpi-accent">${d.orders.length}</div><div class="kpi-sub">지시수량 ${fmt(totalOrdQty)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">생산 LOT</div><div class="kpi-value kpi-cyan">${d.lots.length}</div><div class="kpi-sub">완료 ${completeLots} / 전체 ${d.lots.length}</div></div>
+    <div class="kpi-card"><div class="kpi-label">생산 진행률</div><div class="kpi-value ${prodRate >= 100 ? 'kpi-green' : prodRate >= 50 ? 'kpi-accent' : 'kpi-yellow'}">${prodRate}%</div><div class="kpi-sub">양품 ${fmt(totalGoodQty)} / 지시 ${fmt(totalOrdQty)}</div></div>
+    <div class="kpi-card"><div class="kpi-label">품질검사</div><div class="kpi-value kpi-purple">${d.quality.length}</div><div class="kpi-sub">승인완료 ${d.quality.filter(q=>q.APR_STATUS==='APPROVED'||q.APR_STATUS==='COMPLETE').length}건</div></div>
+    <div class="kpi-card"><div class="kpi-label">출하</div><div class="kpi-value kpi-green">${fmt(totalShipQty)}</div><div class="kpi-sub">${d.shipment.length}건 출하</div></div>
+    <div class="kpi-card"><div class="kpi-label">SAP 변경이력</div><div class="kpi-value ${ifChanges > 0 ? 'kpi-yellow' : 'kpi-accent'}">${ifChanges}</div><div class="kpi-sub">수주IF ${d.orderIF.filter(r=>r.IF_TYPE==='U').length} + 출하IF ${d.shipIF.filter(r=>r.IF_TYPE==='U').length}</div></div>
+  </div>`;
+}
+
+// ========== PIPELINE CARDS (per ORDER_NO) ==========
+function buildPipelines(soNo, d) {
+  if (!d.orders.length) return '<div class="section-card"><div class="empty">작업지시 데이터 없음</div></div>';
+
+  let html = '<div class="pipeline-list">';
+  d.orders.forEach(ord => {
+    const orderLots = d.lots.filter(l => l.ORDER_NO === ord.ORDER_NO);
+    const orderQuality = d.quality.filter(q => q.ORDER_NO === ord.ORDER_NO);
+    const orderShip = d.shipment; // SO level
+    const ordIF = d.orderIF.filter(i => i.ORDER_NO === ord.ORDER_NO);
+    const changes = ordIF.filter(i => i.IF_TYPE === 'U').length;
+
+    // Calculate stages
+    const hasOrder = true;
+    const hasBom = d.bom.length > 0;
+    const hasProduction = orderLots.length > 0;
+    const prodDone = orderLots.length > 0 && orderLots.every(l => l.LOT_STATUS === 'SHIP' || l.LOT_STATUS === 'COMPLETE');
+    const hasQuality = orderQuality.length > 0;
+    const qualityDone = orderQuality.length > 0 && orderQuality.every(q => q.APR_STATUS === 'APPROVED' || q.APR_STATUS === 'COMPLETE');
+    const hasShip = orderShip.length > 0;
+    const shipDone = orderShip.length > 0 && orderShip.every(s => s.SHIP_STATUS === 'COMPLETE');
+
+    // Progress
+    const goodQty = ord.RCV_GOOD_QTY || 0;
+    const ordQty = ord.ORD_QTY || 1;
+    const progress = Math.min(Math.round(goodQty / ordQty * 100), 100);
+    const pfClass = progress >= 100 ? 'pf-green' : progress >= 50 ? 'pf-accent' : progress > 0 ? 'pf-yellow' : 'pf-red';
+
+    // Status badge
+    const status = ord.ORD_STATUS;
+    const badgeCls = status === 'COMPLETE' || status === 'CLOSE' ? 'badge-done' :
+                     status === 'PROCESS' ? 'badge-progress' : status === 'DELETE' ? 'badge-risk' : 'badge-wait';
+
+    // Stage classes
+    const s1 = 'stage-done';
+    const s2 = hasBom ? 'stage-done' : 'stage-pending';
+    const s3 = prodDone ? 'stage-done' : hasProduction ? 'stage-active' : 'stage-pending';
+    const s4 = qualityDone ? 'stage-done' : hasQuality ? 'stage-active' : 'stage-pending';
+    const s5 = shipDone ? 'stage-done' : hasShip ? 'stage-active' : 'stage-pending';
+
+    html += `<div class="pipeline-card" onclick="toggleDetail('det-${ord.ORDER_NO}')">
+      <div class="pipe-header">
+        <div class="pipe-title">${ord.ORDER_NO} <span>${ord.MAT_DESC || ord.MAT_CODE}</span></div>
+        <span class="badge ${badgeCls}">${status || 'WAIT'}</span>
+      </div>
+      <div class="pipe-meta">
+        <span>📦 ${ord.MAT_CODE}</span>
+        <span>🏭 라인: ${ord.LINE_CODE || '-'}</span>
+        <span>📋 지시수량: ${fmt(ord.ORD_QTY)}</span>
+        <span>✅ 양품: ${fmt(goodQty)}</span>
+        <span>🔄 LOT: ${orderLots.length}건</span>
+        ${changes > 0 ? '<span style="color:var(--orange)">⚠️ SAP변경: ' + changes + '건</span>' : ''}
+      </div>
+
+      <div class="stages">
+        ${buildStagesIcons(ord, d, ordIF, orderLots, orderQuality, orderShip)}
+      </div>
+      <div class="stage-detail-panel" id="sdp-${ord.ORDER_NO}"></div>
+
+      <div class="progress-wrap">
+        <div class="progress-label"><span>생산 진행률</span><span style="color:${progress>=100?'var(--green)':progress>=50?'var(--accent)':'var(--yellow)'}">${progress}%</span></div>
+        <div class="progress-bar"><div class="progress-fill ${pfClass}" style="width:${progress}%"></div></div>
+      </div>
+
+      <div class="pipe-detail" id="det-${ord.ORDER_NO}">
+        ${buildOrderDetail(ord, ordIF, orderLots, orderQuality)}
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  return html;
+}
+
+function buildOrderDetail(ord, ordIF, lots, quality) {
+  let html = '';
+
+  // SAP IF changes
+  if (ordIF.length > 0) {
+    html += '<div class="detail-section"><h4>📡 SAP 인터페이스 이력</h4><table class="dtable">' +
+      '<tr><th>IF_SQ</th><th>유형</th><th>수량</th><th>시작일</th><th>종료일</th><th>SAP상태</th><th>전송일시</th></tr>';
+    ordIF.forEach(r => {
+      const cls = r.IF_TYPE === 'U' ? ' class="change-row"' : '';
+      html += `<tr${cls}><td>${r.IF_SQ}</td><td>${ifBadge(r.IF_TYPE)}</td><td>${fmt(r.ORD_QTY)}</td>
+        <td>${fmtDate(r.ORD_START_TIME)}</td><td>${fmtDate(r.ORD_END_TIME)}</td>
+        <td>${r.ORDER_STATUS || ''}</td><td>${fmtDT14(r.IF_CREATE_DT)}</td></tr>`;
+    });
+    html += '</table></div>';
+  }
+
+  // LOT list
+  if (lots.length > 0) {
+    html += '<div class="detail-section"><h4>⚙️ 생산 LOT (' + lots.length + '건)</h4><table class="dtable">' +
+      '<tr><th>LOT ID</th><th>수량</th><th>양품</th><th>상태</th><th>공정</th><th>라인</th><th>생성일</th></tr>';
+    lots.slice(0, 20).forEach(r => {
+      html += `<tr><td>${r.LOT_ID}</td><td>${fmt(r.QTY)}</td><td>${fmt(r.GOOD_QTY)}</td>
+        <td><span class="badge ${statusBadge(r.LOT_STATUS)}">${r.LOT_STATUS||'-'}</span></td>
+        <td>${r.OPER_CODE||''}</td><td>${r.LINE_CODE||''}</td><td>${fmtDTiso(r.CREATE_TIME).slice(0,10)}</td></tr>`;
+    });
+    if (lots.length > 20) html += `<tr><td colspan="7" style="color:var(--dim);text-align:center">... 외 ${lots.length-20}건</td></tr>`;
+    html += '</table></div>';
+  }
+
+  // Quality
+  if (quality.length > 0) {
+    html += '<div class="detail-section"><h4>🔬 품질검사 (' + quality.length + '건)</h4><table class="dtable">' +
+      '<tr><th>승인요청</th><th>성적서</th><th>배치LOT</th><th>수량</th><th>상태</th><th>결과</th><th>요청일</th></tr>';
+    quality.forEach(r => {
+      html += `<tr><td>${r.APR_REQ_NO}</td><td>${r.TEST_NO||''}</td><td>${r.BATCH_LOT_NO||''}</td>
+        <td>${fmt(r.REQ_QTY)}</td><td><span class="badge ${statusBadge(r.APR_STATUS)}">${r.APR_STATUS||'-'}</span></td>
+        <td>${r.APR_RESULT_CODE||''}</td><td>${fmtDTiso(r.REQ_TIME).slice(0,10)}</td></tr>`;
+    });
+    html += '</table></div>';
+  }
+
+  return html;
+}
+
+// ========== STAGES (수주→제조→생산→포장→품질→출하) ==========
+let _stageData = {}; // 글로벌 스테이지 데이터 저장소
+
+function buildStagesIcons(ord, d, ordIF, orderLots, orderQuality, orderShip) {
+  const uid = ord.ORDER_NO; // 고유 ID
+  // 자재별 생산현황에서 반제품(52~)/미품(54~)/완제품(81~) 상태 파악
+  const ps = d.prodSummary || [];
+  const po = d.prodOrders || [];
+  const hal2 = ps.find(p => p.MAT_CODE && p.MAT_CODE.startsWith('52'));
+  const hal4 = ps.find(p => p.MAT_CODE && p.MAT_CODE.startsWith('54'));
+  const fert = ps.find(p => p.MAT_CODE && p.MAT_CODE.startsWith('81'));
+
+  // 개별 작업지시 상세 (prodOrders에서 카테고리별 필터)
+  const mfgOrders = po.filter(p => p.MAT_CODE && p.MAT_CODE.startsWith('52'));
+  const prodOrders = po.filter(p => p.MAT_CODE && p.MAT_CODE.startsWith('54'));
+  const pkgOrders = po.filter(p => p.MAT_CODE && p.MAT_CODE.startsWith('81'));
+
+  // 스테이지 데이터 저장 (클릭 시 사용)
+  _stageData[uid] = { ordIF, orderLots, orderQuality, orderShip, mfgOrders, prodOrders, pkgOrders, shipment: d.shipment, shipIF: d.shipIF };
+
+  const hasQuality = orderQuality.length > 0;
+  const qualityDone = hasQuality && orderQuality.every(q => q.APR_STATUS === 'APPROVED' || q.APR_STATUS === 'COMPLETE');
+  const hasShip = orderShip.length > 0;
+  const shipDone = hasShip && orderShip.every(s => s.SHIP_STATUS === 'COMPLETE');
+
+  // 제조(반제품) 상태
+  const mfgPct = hal2 && hal2.TOTAL_ORD_QTY > 0 ? Math.round(hal2.TOTAL_GOOD_QTY / hal2.TOTAL_ORD_QTY * 100) : 0;
+  const mfgClass = !hal2 ? 'stage-pending' : mfgPct >= 100 ? 'stage-done' : mfgPct > 0 ? 'stage-active' : 'stage-pending';
+  // 생산(미품) 상태
+  const prodPct = hal4 && hal4.TOTAL_ORD_QTY > 0 ? Math.round(hal4.TOTAL_GOOD_QTY / hal4.TOTAL_ORD_QTY * 100) : 0;
+  const prodClass = !hal4 ? 'stage-pending' : prodPct >= 100 ? 'stage-done' : prodPct > 0 ? 'stage-active' : 'stage-pending';
+  // 포장(완제품) 상태
+  const pkgPct = fert && fert.TOTAL_ORD_QTY > 0 ? Math.round(fert.TOTAL_GOOD_QTY / fert.TOTAL_ORD_QTY * 100) : 0;
+  const pkgClass = !fert ? 'stage-pending' : pkgPct >= 100 ? 'stage-done' : pkgPct > 0 ? 'stage-active' : 'stage-pending';
+
+  const s4 = qualityDone ? 'stage-done' : hasQuality ? 'stage-active' : 'stage-pending';
+  const s5 = shipDone ? 'stage-done' : hasShip ? 'stage-active' : 'stage-pending';
+
+  return `
+    <div class="stage stage-done stage-clickable" onclick="event.stopPropagation();showStageDetail('${uid}','order')"><div class="stage-icon">📋</div><div class="stage-name">수주/발주</div><div class="stage-info">IF ${ordIF.length}건</div><div class="stage-date">${fmtDate(ord.ORD_DATE)}</div></div>
+    <div class="stage-arrow">→</div>
+    <div class="stage ${mfgClass} stage-clickable" onclick="event.stopPropagation();showStageDetail('${uid}','mfg')"><div class="stage-icon">⚙️</div><div class="stage-name">제조(반제품)</div><div class="stage-info">${hal2 ? fmt(hal2.TOTAL_GOOD_QTY)+'/'+fmt(hal2.TOTAL_ORD_QTY) : '-'}</div><div class="stage-date">${mfgPct}%</div></div>
+    <div class="stage-arrow">→</div>
+    <div class="stage ${prodClass} stage-clickable" onclick="event.stopPropagation();showStageDetail('${uid}','prod')"><div class="stage-icon">🔧</div><div class="stage-name">생산(미품)</div><div class="stage-info">${hal4 ? fmt(hal4.TOTAL_GOOD_QTY)+'/'+fmt(hal4.TOTAL_ORD_QTY) : '-'}</div><div class="stage-date">${prodPct}%</div></div>
+    <div class="stage-arrow">→</div>
+    <div class="stage ${pkgClass} stage-clickable" onclick="event.stopPropagation();showStageDetail('${uid}','pkg')"><div class="stage-icon">📦</div><div class="stage-name">포장(완제품)</div><div class="stage-info">${fert ? fmt(fert.TOTAL_GOOD_QTY)+'/'+fmt(fert.TOTAL_ORD_QTY) : '-'}</div><div class="stage-date">${pkgPct}%</div></div>
+    <div class="stage-arrow">→</div>
+    <div class="stage ${s4} stage-clickable" onclick="event.stopPropagation();showStageDetail('${uid}','quality')"><div class="stage-icon">🔬</div><div class="stage-name">품질검사</div><div class="stage-info">${orderQuality.length}건</div></div>
+    <div class="stage-arrow">→</div>
+    <div class="stage ${s5} stage-clickable" onclick="event.stopPropagation();showStageDetail('${uid}','ship')"><div class="stage-icon">🚚</div><div class="stage-name">출하</div><div class="stage-info">${orderShip.length}건</div></div>`;
+}
+
+function toggleDetail(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.toggle('open');
+}
+
+// ========== STAGE DETAIL PANEL ==========
+function showStageDetail(uid, stage) {
+  const panel = document.getElementById('sdp-' + uid);
+  if (!panel) return;
+  const sd = _stageData[uid];
+  if (!sd) return;
+
+  // 같은 스테이지 클릭 시 토글
+  if (panel.classList.contains('open') && panel.dataset.stage === stage) {
+    panel.classList.remove('open');
+    return;
+  }
+  panel.dataset.stage = stage;
+
+  let html = '';
+  const closeBtn = `<button class="close-btn" onclick="event.stopPropagation();document.getElementById('sdp-${uid}').classList.remove('open')">✕</button>`;
+
+  if (stage === 'order') {
+    html = buildStageOrder(sd, closeBtn);
+  } else if (stage === 'mfg') {
+    html = buildStageProduction(sd.mfgOrders, '⚙️ 제조(반제품) 작업지시 상세', closeBtn);
+  } else if (stage === 'prod') {
+    html = buildStageProduction(sd.prodOrders, '🔧 생산(미품) 작업지시 상세', closeBtn);
+  } else if (stage === 'pkg') {
+    html = buildStageProduction(sd.pkgOrders, '📦 포장(완제품) 작업지시 상세', closeBtn);
+  } else if (stage === 'quality') {
+    html = buildStageQuality(sd, closeBtn);
+  } else if (stage === 'ship') {
+    html = buildStageShip(sd, closeBtn);
+  }
+
+  panel.innerHTML = html;
+  panel.classList.add('open');
+}
+
+function buildStageOrder(sd, closeBtn) {
+  const rows = sd.ordIF;
+  if (!rows.length) return `<h4>📋 수주/발주 인터페이스${closeBtn}</h4><div style="color:var(--dim);padding:12px">데이터 없음</div>`;
+  let h = `<h4>📋 수주/발주 인터페이스 (${rows.length}건)${closeBtn}</h4>`;
+  h += '<table class="dtable"><tr><th>IF_SQ</th><th>유형</th><th>지시번호</th><th>수량</th><th>시작일</th><th>종료일</th><th>SAP상태</th><th>전송일시</th></tr>';
+  rows.forEach(r => {
+    const cls = r.IF_TYPE === 'U' ? ' class="change-row"' : '';
+    h += `<tr${cls}><td>${r.IF_SQ}</td><td>${ifBadge(r.IF_TYPE)}</td><td>${r.ORDER_NO||''}</td><td>${fmt(r.ORD_QTY)}</td>
+      <td>${fmtDate(r.ORD_START_TIME)}</td><td>${fmtDate(r.ORD_END_TIME)}</td>
+      <td>${r.ORDER_STATUS||''}</td><td>${fmtDT14(r.IF_CREATE_DT)}</td></tr>`;
+  });
+  h += '</table>';
+  return h;
+}
+
+function buildStageProduction(orders, title, closeBtn) {
+  if (!orders.length) return `<h4>${title}${closeBtn}</h4><div style="color:var(--dim);padding:12px">해당 단계 작업지시 없음</div>`;
+  let h = `<h4>${title} (${orders.length}건)${closeBtn}</h4>`;
+  h += '<table class="dtable"><tr><th>공장</th><th>지시번호</th><th>품목코드</th><th>품목명</th><th>라인</th><th>지시수량</th><th>양품수량</th><th>불량수량</th><th>진행률</th><th>상태</th><th>지시일</th></tr>';
+  orders.forEach(r => {
+    const pct = r.ORD_QTY > 0 ? Math.round((r.RCV_GOOD_QTY || 0) / r.ORD_QTY * 100) : 0;
+    const pctColor = pct >= 100 ? 'var(--green)' : pct >= 50 ? 'var(--accent)' : pct > 0 ? 'var(--yellow)' : 'var(--dim)';
+    h += `<tr>
+      <td><span style="color:var(--cyan);font-weight:700">${r.FACTORY_CODE||'-'}</span></td>
+      <td>${r.ORDER_NO}</td>
+      <td>${r.MAT_CODE}</td>
+      <td>${r.MAT_DESC||''}</td>
+      <td>${r.LINE_CODE||'-'}</td>
+      <td>${fmt(r.ORD_QTY)}</td>
+      <td style="color:var(--green)">${fmt(r.RCV_GOOD_QTY)}</td>
+      <td style="color:${(r.RCV_LOSS_QTY||0)>0?'var(--red)':'var(--dim)'}">${fmt(r.RCV_LOSS_QTY)}</td>
+      <td><span style="color:${pctColor};font-weight:700">${pct}%</span></td>
+      <td><span class="badge ${statusBadge(r.ORD_STATUS)}">${r.ORD_STATUS||'-'}</span></td>
+      <td>${fmtDate(r.ORD_DATE)}</td>
+    </tr>`;
+  });
+  h += '</table>';
+
+  // 공장별 소계
+  const factories = {};
+  orders.forEach(r => {
+    const fk = r.FACTORY_CODE || 'N/A';
+    if (!factories[fk]) factories[fk] = { cnt: 0, ordQty: 0, goodQty: 0, lossQty: 0, lines: new Set() };
+    factories[fk].cnt++;
+    factories[fk].ordQty += r.ORD_QTY || 0;
+    factories[fk].goodQty += r.RCV_GOOD_QTY || 0;
+    factories[fk].lossQty += r.RCV_LOSS_QTY || 0;
+    if (r.LINE_CODE) factories[fk].lines.add(r.LINE_CODE);
+  });
+  h += '<div style="margin-top:12px;display:flex;gap:12px;flex-wrap:wrap">';
+  Object.entries(factories).forEach(([fcode, f]) => {
+    const pct = f.ordQty > 0 ? Math.round(f.goodQty / f.ordQty * 100) : 0;
+    h += `<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px;min-width:200px">
+      <div style="font-size:13px;font-weight:700;color:var(--cyan);margin-bottom:6px">🏭 공장: ${fcode}</div>
+      <div style="font-size:12px;color:var(--dim)">작업지시: ${f.cnt}건 | 라인: ${[...f.lines].join(', ')}</div>
+      <div style="font-size:12px;margin-top:4px">지시 ${fmt(f.ordQty)} → 양품 <span style="color:var(--green)">${fmt(f.goodQty)}</span> (${pct}%)</div>
+    </div>`;
+  });
+  h += '</div>';
+  return h;
+}
+
+function buildStageQuality(sd, closeBtn) {
+  const rows = sd.orderQuality;
+  if (!rows.length) return `<h4>🔬 품질검사${closeBtn}</h4><div style="color:var(--dim);padding:12px">품질검사 데이터 없음</div>`;
+  let h = `<h4>🔬 품질검사 (${rows.length}건)${closeBtn}</h4>`;
+  h += '<table class="dtable"><tr><th>승인요청</th><th>성적서</th><th>품목</th><th>배치LOT</th><th>수량</th><th>상태</th><th>결과</th><th>요청일</th><th>승인일</th></tr>';
+  rows.forEach(r => {
+    h += `<tr><td>${r.APR_REQ_NO}</td><td>${r.TEST_NO||''}</td><td>${r.MAT_CODE||''}</td>
+      <td>${r.BATCH_LOT_NO||''}</td><td>${fmt(r.REQ_QTY)}</td>
+      <td><span class="badge ${statusBadge(r.APR_STATUS)}">${r.APR_STATUS||'-'}</span></td>
+      <td>${r.APR_RESULT_CODE||''}</td><td>${fmtDTiso(r.REQ_TIME).slice(0,10)}</td>
+      <td>${fmtDTiso(r.APR_TIME).slice(0,10)}</td></tr>`;
+  });
+  h += '</table>';
+  return h;
+}
+
+function buildStageShip(sd, closeBtn) {
+  const rows = sd.orderShip;
+  if (!rows.length) return `<h4>🚚 출하${closeBtn}</h4><div style="color:var(--dim);padding:12px">출하 데이터 없음</div>`;
+  let h = `<h4>🚚 출하 현황 (${rows.length}건)${closeBtn}</h4>`;
+  h += '<table class="dtable"><tr><th>출하번호</th><th>DO번호</th><th>품목</th><th>품목명</th><th>계획수량</th><th>출하수량</th><th>배치LOT</th><th>상태</th></tr>';
+  rows.forEach(r => {
+    h += `<tr><td>${r.SHIP_ORD_NO}</td><td>${r.DO_NO||''}</td><td>${r.MAT_CODE}</td><td>${r.MAT_DESC||''}</td>
+      <td>${fmt(r.SHIP_PLAN_QTY)}</td><td>${fmt(r.SHIP_QTY)}</td><td>${r.BATCH_LOT_NO||''}</td>
+      <td><span class="badge ${statusBadge(r.SHIP_STATUS)}">${r.SHIP_STATUS||'-'}</span></td></tr>`;
+  });
+  h += '</table>';
+  return h;
+}
+
+// ========== 생산현황 Overview (완제품/미품/반제품) ==========
+function buildProductionOverview(d) {
+  if (!d.prodSummary || !d.prodSummary.length) return '';
+
+  // MAT_CODE 접두사로 분류: 52~=반제품(제조), 54~=미품(생산), 81~=완제품(포장)
+  const matCategory = code => {
+    if (!code) return 'etc';
+    if (code.startsWith('52')) return 'manufacture';
+    if (code.startsWith('54')) return 'production';
+    if (code.startsWith('81')) return 'packaging';
+    if (code.startsWith('21') || code.startsWith('22')) return 'pkg_material';
+    return 'etc';
+  };
+  const catLabel = c => ({manufacture:'제조(반제품)',production:'생산(미품)',packaging:'포장(완제품)',pkg_material:'포장자재',etc:'기타'}[c]||c);
+  const catColor = c => ({manufacture:'var(--orange)',production:'var(--cyan)',packaging:'var(--accent)',pkg_material:'var(--dim)',etc:'var(--dim)'}[c]||'var(--dim)');
+  const catIcon = c => ({manufacture:'⚙️',production:'🔧',packaging:'📦',pkg_material:'📋',etc:'📄'}[c]||'📄');
+
+  // 분류별로 그룹핑
+  const groups = {manufacture:[], production:[], packaging:[]};
+  d.prodSummary.forEach(r => {
+    const cat = matCategory(r.MAT_CODE);
+    if (groups[cat]) groups[cat].push(r);
+  });
+
+  // 제조→생산→포장 순 정렬
+  const sorted = [...groups.manufacture, ...groups.production, ...groups.packaging];
+
+  // Mermaid: 제조→생산→포장→출하 플로우
+  let m = 'graph LR\n';
+
+  const mkNode = (prefix, arr, cls) => {
+    arr.forEach((r, i) => {
+      const pct = r.TOTAL_ORD_QTY > 0 ? Math.round(r.TOTAL_GOOD_QTY / r.TOTAL_ORD_QTY * 100) : 0;
+      const name = (r.MAT_DESC || r.MAT_CODE).replace(/"/g,"'").replace(/[#]/g,"").slice(0, 25);
+      m += `  ${prefix}${i}["${catIcon(cls)} ${catLabel(cls)}\\n${name}\\n양품 ${shortNum(r.TOTAL_GOOD_QTY)}/${shortNum(r.TOTAL_ORD_QTY)} (${pct}%)"]:::${cls}\n`;
+    });
+  };
+
+  mkNode('MFG', groups.manufacture, 'manufacture');
+  mkNode('PRD', groups.production, 'production');
+  mkNode('PKG', groups.packaging, 'packaging');
+  m += '  SHIP["🚚 출하"]:::ship\n';
+
+  // 연결: 제조→생산→포장→출하
+  groups.manufacture.forEach((_, i) => {
+    groups.production.forEach((_, j) => { m += `  MFG${i} --> PRD${j}\n`; });
+    if (!groups.production.length) groups.packaging.forEach((_, j) => { m += `  MFG${i} --> PKG${j}\n`; });
+  });
+  groups.production.forEach((_, i) => {
+    groups.packaging.forEach((_, j) => { m += `  PRD${i} --> PKG${j}\n`; });
+    if (!groups.packaging.length) m += `  PRD${i} --> SHIP\n`;
+  });
+  groups.packaging.forEach((_, i) => { m += `  PKG${i} --> SHIP\n`; });
+  if (!groups.manufacture.length && !groups.production.length && !groups.packaging.length) {
+    m += '  NONE["데이터 없음"]:::etc\n';
+  }
+
+  m += '  classDef manufacture fill:#262a33,stroke:#e67e22,color:#e67e22,stroke-width:2px\n';
+  m += '  classDef production fill:#262a33,stroke:#1abc9c,color:#1abc9c,stroke-width:2px\n';
+  m += '  classDef packaging fill:#1a2744,stroke:#5b8def,color:#5b8def,stroke-width:2px\n';
+  m += '  classDef ship fill:#1a3324,stroke:#2ecc71,color:#2ecc71,stroke-width:2px\n';
+  m += '  classDef etc fill:#262a33,stroke:#8b8fa3,color:#8b8fa3\n';
+
+  let html = '<div class="section-card"><h3>⚙️ 생산/제조 현황 — 제조(반제품) → 생산(미품) → 포장(완제품)</h3>';
+  html += `<div class="mermaid-wrap"><pre class="mermaid">${m}</pre></div>`;
+
+  // 자재별 카드
+  html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-top:16px">';
+  sorted.forEach(r => {
+    const cat = matCategory(r.MAT_CODE);
+    const pct = r.TOTAL_ORD_QTY > 0 ? Math.round(r.TOTAL_GOOD_QTY / r.TOTAL_ORD_QTY * 100) : 0;
+    const pfClass = pct >= 100 ? 'pf-green' : pct >= 50 ? 'pf-accent' : pct > 0 ? 'pf-yellow' : 'pf-red';
+    const color = catColor(cat);
+    const lossRate = r.TOTAL_GOOD_QTY > 0 ? ((r.TOTAL_LOSS_QTY / (r.TOTAL_GOOD_QTY + r.TOTAL_LOSS_QTY)) * 100).toFixed(1) : '0.0';
+
+    html += `<div style="background:var(--card2);border:1px solid var(--border);border-left:4px solid ${color};border-radius:8px;padding:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div>
+          <span style="font-size:11px;color:${color};font-weight:700;text-transform:uppercase">${catIcon(cat)} ${catLabel(cat)}</span>
+          <div style="font-size:14px;font-weight:600;margin-top:2px">${r.MAT_DESC || r.MAT_CODE}</div>
+          <div style="font-size:11px;color:var(--dim)">${r.MAT_CODE}</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:28px;font-weight:700;color:${pct>=100?'var(--green)':pct>=50?'var(--accent)':'var(--yellow)'}">${pct}%</div>
+          <div style="font-size:10px;color:var(--dim)">진행률</div>
+        </div>
+      </div>
+      <div class="progress-wrap" style="margin-bottom:10px">
+        <div class="progress-bar" style="height:8px"><div class="progress-fill ${pfClass}" style="width:${Math.min(pct,100)}%"></div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font-size:11px">
+        <div><div style="color:var(--dim)">지시수량</div><div style="font-size:15px;font-weight:700;color:var(--text)">${fmt(r.TOTAL_ORD_QTY)}</div></div>
+        <div><div style="color:var(--dim)">양품수량</div><div style="font-size:15px;font-weight:700;color:var(--green)">${fmt(r.TOTAL_GOOD_QTY)}</div></div>
+        <div><div style="color:var(--dim)">불량수량</div><div style="font-size:15px;font-weight:700;color:var(--red)">${fmt(r.TOTAL_LOSS_QTY)}</div></div>
+        <div><div style="color:var(--dim)">불량률</div><div style="font-size:15px;font-weight:700;color:${parseFloat(lossRate)>2?'var(--red)':parseFloat(lossRate)>1?'var(--orange)':'var(--green)'}">${lossRate}%</div></div>
+      </div>
+      <div style="margin-top:8px;font-size:11px;color:var(--dim)">작업지시 ${r.ORD_CNT}건 (완료 ${r.DONE_CNT} / 진행 ${r.ACTIVE_CNT})</div>
+    </div>`;
+  });
+  html += '</div></div>';
+
+  // 2레벨 BOM 하위자재 (미품→반제품 BOM)
+  if (d.bom2 && d.bom2.length > 0) {
+    html += '<div class="section-card"><h3>🔗 2차 BOM (미품/반제품 → 하위구성)</h3>';
+    html += '<table class="dtable"><tr><th>상위 BOM</th><th>하위자재</th><th>자재명</th><th>유형</th><th>소요량</th></tr>';
+    // 중복 제거
+    const seen = new Set();
+    d.bom2.forEach(r => {
+      const key = r.BOM_SET_CODE + '|' + r.CHILD_MAT_CODE;
+      if (seen.has(key)) return;
+      seen.add(key);
+      html += `<tr><td>${r.BOM_SET_CODE}</td><td>${r.CHILD_MAT_CODE}</td><td>${r.CHILD_MAT_DESC||''}</td>
+        <td><span style="color:${catColor(matCategory(r.CHILD_MAT_CODE))}">${r.CHILD_MAT_TYPE||''} (${catLabel(matCategory(r.CHILD_MAT_CODE))})</span></td>
+        <td>${r.COMPONENT_QTY}</td></tr>`;
+    });
+    html += '</table></div>';
+  }
+
+  return html;
+}
+
+// ========== BOM SECTION ==========
+function buildBomSection(d) {
+  if (!d.bom.length) return '';
+
+  let m = 'graph TD\n';
+  d.bomSets.forEach((bs, i) => {
+    const pLabel = (bs.desc || bs.mat).replace(/"/g, "'").replace(/[#]/g, '');
+    m += `  P${i}["${pLabel}"]:::parent\n`;
+    d.bom.filter(b => b.BOM_SET_CODE === bs.code).forEach((c, j) => {
+      const cLabel = (c.CHILD_MAT_DESC || c.CHILD_MAT_CODE).replace(/"/g, "'").replace(/[#]/g, '');
+      m += `  C${i}_${j}["${cLabel} x${c.COMPONENT_QTY}"]:::child\n`;
+      m += `  P${i} --> C${i}_${j}\n`;
+    });
+  });
+  m += '  classDef parent fill:#5b8def,stroke:#5b8def,color:#fff,stroke-width:2px\n';
+  m += '  classDef child fill:#262a33,stroke:#e67e22,color:#e6e6e6\n';
+
+  let html = '<div class="section-card"><h3>🧩 BOM 구성</h3>';
+  html += `<div class="mermaid-wrap"><pre class="mermaid">${m}</pre></div>`;
+  html += '<div class="bom-tree">';
+  d.bom.forEach(b => {
+    html += `<div class="bom-item"><div class="bom-mat">${b.CHILD_MAT_CODE}</div><div class="bom-name">${b.CHILD_MAT_DESC||''}</div><div class="bom-qty">소요량: ${b.COMPONENT_QTY}</div></div>`;
+  });
+  html += '</div></div>';
+  return html;
+}
+
+// ========== DETAIL TABLES (출하 + 출하IF) ==========
+function buildDetailTables(d) {
+  let html = '';
+
+  // 출하
+  if (d.shipment.length > 0) {
+    html += '<div class="section-card"><h3>🚚 출하 현황</h3>';
+    html += '<div class="sub-tabs"><button class="sub-tab active" onclick="switchSub(this,\'shipCur\')">현황 (' + d.shipment.length + ')</button>' +
+      '<button class="sub-tab" onclick="switchSub(this,\'shipIF\')">SAP 인터페이스 (' + d.shipIF.length + ')</button></div>';
+
+    html += '<div class="tab-panel active" id="shipCur"><table class="dtable">' +
+      '<tr><th>출하번호</th><th>DO번호</th><th>품목</th><th>품목명</th><th>계획</th><th>출하</th><th>배치LOT</th><th>상태</th></tr>';
+    d.shipment.forEach(r => {
+      html += `<tr><td>${r.SHIP_ORD_NO}</td><td>${r.DO_NO||''}</td><td>${r.MAT_CODE}</td><td>${r.MAT_DESC||''}</td>
+        <td>${fmt(r.SHIP_PLAN_QTY)}</td><td>${fmt(r.SHIP_QTY)}</td><td>${r.BATCH_LOT_NO||''}</td>
+        <td><span class="badge ${statusBadge(r.SHIP_STATUS)}">${r.SHIP_STATUS||'-'}</span></td></tr>`;
+    });
+    html += '</table></div>';
+
+    html += '<div class="tab-panel" id="shipIF"><table class="dtable">' +
+      '<tr><th>IF_SQ</th><th>출하번호</th><th>DO</th><th>품목</th><th>수량</th><th>유형</th><th>전송일시</th></tr>';
+    d.shipIF.forEach(r => {
+      const cls = r.IF_TYPE === 'U' ? ' class="change-row"' : '';
+      html += `<tr${cls}><td>${r.IF_SQ}</td><td>${r.SHIP_ORD_NO||''}</td><td>${r.DO_NO||''}</td>
+        <td>${r.MAT_CODE||''}</td><td>${fmt(r.SHIP_PLAN_QTY)}</td><td>${ifBadge(r.IF_TYPE)}</td>
+        <td>${fmtDT14(r.IF_CREATE_DT)}</td></tr>`;
+    });
+    html += '</table></div></div>';
+  }
+
+  return html;
+}
+
+// ========== UTILS ==========
+function fmt(v) { return v != null && v !== '' ? Number(v).toLocaleString() : '-'; }
+function shortNum(v) { if (v==null) return '0'; const n=Number(v); if (n>=10000) return (n/10000).toFixed(1)+'만'; if (n>=1000) return (n/1000).toFixed(1)+'천'; return n.toLocaleString(); }
+function fmtDate(v) {
+  if (!v) return '-';
+  const s = String(v).replace(/\D/g,'');
+  return s.length >= 8 ? s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8) : v;
+}
+function fmtDT14(v) {
+  if (!v) return '-';
+  const s = String(v).replace(/\D/g,'');
+  if (s.length >= 14) return s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8)+' '+s.slice(8,10)+':'+s.slice(10,12);
+  return fmtDate(v);
+}
+function fmtDTiso(v) {
+  if (!v) return '-';
+  if (typeof v === 'string' && v.includes('T')) return v.replace('T',' ').replace('Z','').slice(0,19);
+  return fmtDT14(v);
+}
+function ifBadge(t) {
+  if (!t) return '-';
+  const c = t==='C'?'badge-c':t==='U'?'badge-u':'badge-d';
+  const l = t==='C'?'신규':t==='U'?'변경':t==='D'?'삭제':t;
+  return '<span class="badge '+c+'">'+l+'</span>';
+}
+function statusBadge(s) {
+  if (!s) return 'badge-wait';
+  const u = s.toUpperCase();
+  if (u==='COMPLETE'||u==='APPROVED'||u==='SHIP') return 'badge-done';
+  if (u==='PROCESS'||u==='RUN'||u==='START'||u==='ACTIVE') return 'badge-progress';
+  if (u==='CLOSE') return 'badge-close';
+  if (u==='DELETE') return 'badge-risk';
+  return 'badge-wait';
+}
+function switchSub(btn, id) {
+  const p = btn.closest('.section-card');
+  p.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
+  p.querySelectorAll('.tab-panel').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(id).classList.add('active');
+}
+async function renderMermaid() {
+  const els = document.querySelectorAll('.mermaid');
+  for (let i = 0; i < els.length; i++) {
+    try {
+      const { svg } = await mermaid.render('mm-'+i+'-'+Date.now(), els[i].textContent);
+      els[i].innerHTML = svg;
+    } catch(e) { console.error('Mermaid:',e); }
+  }
+}
+
+// Pre-load search data on startup
+loadSearchData();
+</script>
+</body>
+</html>
